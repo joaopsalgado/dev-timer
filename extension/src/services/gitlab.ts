@@ -190,7 +190,7 @@ async function validTokens(config: GitLabConfig): Promise<GitLabTokens> {
   return refreshed
 }
 
-async function api<T>(path: string, params?: URLSearchParams, init?: RequestInit): Promise<T> {
+async function apiResponse(path: string, params?: URLSearchParams, init?: RequestInit): Promise<Response> {
   const config = await readConfig()
   if (!config) throw new Error('GitLab ainda não foi configurado.')
   const tokens = await validTokens(config)
@@ -204,7 +204,16 @@ async function api<T>(path: string, params?: URLSearchParams, init?: RequestInit
     },
   })
   if (!response.ok) throw new Error(response.status === 401 ? 'Sua sessão do GitLab expirou.' : `Erro do GitLab (${response.status}).`)
-  return response.json() as Promise<T>
+  return response
+}
+
+async function api<T>(path: string, params?: URLSearchParams, init?: RequestInit): Promise<T> {
+  return (await apiResponse(path, params, init)).json() as Promise<T>
+}
+
+async function apiPage<T>(path: string, params: URLSearchParams): Promise<{ data: T; nextPage: string | null }> {
+  const response = await apiResponse(path, params)
+  return { data: await response.json() as T, nextPage: response.headers.get('x-next-page') }
 }
 
 export async function connectGitLab(input: GitLabConfig): Promise<GitLabSnapshot> {
@@ -276,9 +285,17 @@ export async function listGroups(): Promise<GitLabGroup[]> {
 }
 
 export async function listProjects(): Promise<GitLabProject[]> {
-  const raw = await api<ApiProject[]>('/projects', new URLSearchParams({
-    membership: 'true', simple: 'true', per_page: '100', order_by: 'name', sort: 'asc',
-  }))
+  const raw: ApiProject[] = []
+  let page = 1
+  while (true) {
+    const result = await apiPage<ApiProject[]>('/projects', new URLSearchParams({
+      membership: 'true', simple: 'true', per_page: '100', order_by: 'name', sort: 'asc', page: String(page),
+    }))
+    raw.push(...result.data)
+    const nextPage = Number(result.nextPage)
+    if (!Number.isSafeInteger(nextPage) || nextPage <= page) break
+    page = nextPage
+  }
   return raw.map((project) => ({
     id: project.id,
     name: project.name,

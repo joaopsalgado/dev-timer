@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { addSpentTime, getGitLabSnapshot, getIssueDetail, listBoardColumns, listIssues, moveIssue } from './gitlab'
+import { addSpentTime, getGitLabSnapshot, getIssueDetail, listBoardColumns, listIssues, listProjects, moveIssue } from './gitlab'
 
 const config = { baseUrl: 'https://gitlab.com', clientId: 'public-client-id' }
 const tokens = { accessToken: 'access-token', refreshToken: 'refresh-token', expiresAt: Date.now() + 60_000 }
@@ -17,8 +17,8 @@ function storage(area: () => Record<string, unknown>) {
   }
 }
 
-function response(body: unknown, ok = true, status = 200): Response {
-  return { ok, status, json: async () => body } as Response
+function response(body: unknown, ok = true, status = 200, headers: Record<string, string> = {}): Response {
+  return { ok, status, headers: new Headers(headers), json: async () => body } as Response
 }
 
 beforeEach(() => {
@@ -32,6 +32,18 @@ beforeEach(() => {
 })
 
 describe('GitLab integration', () => {
+  it('loads all project pages exposed by GitLab', async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(response([{ id: 1, name: 'Alpha', path_with_namespace: 'team/alpha', avatar_url: null }], true, 200, { 'x-next-page': '2' }))
+      .mockResolvedValueOnce(response([{ id: 2, name: 'Support', path_with_namespace: 'team/support', avatar_url: null }]))
+
+    const projects = await listProjects()
+
+    expect(projects.map((project) => project.pathWithNamespace)).toEqual(['team/alpha', 'team/support'])
+    expect(new URL(String(vi.mocked(fetch).mock.calls[0][0])).searchParams.get('page')).toBe('1')
+    expect(new URL(String(vi.mocked(fetch).mock.calls[1][0])).searchParams.get('page')).toBe('2')
+  })
+
   it('rehydrates the OAuth session from persistent storage after a reload', async () => {
     session = {}
     vi.mocked(fetch).mockResolvedValueOnce(response({ id: 7, name: 'João', username: 'joao', avatar_url: null }))
