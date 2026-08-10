@@ -1,0 +1,45 @@
+---
+title: GitLab
+description: Configure GitLab.com ou uma instância GitLab Self-Managed com OAuth PKCE.
+---
+
+## Criar a aplicação OAuth
+
+Crie uma aplicação OAuth pública no GitLab e habilite o escopo `api`. A callback é vinculada ao ID instalado da extensão:
+
+```text
+https://<extension-id>.chromiumapp.org/gitlab
+```
+
+A tela de login exibe a callback exata produzida por `chrome.identity.getRedirectURL('gitlab')`. Cadastre exatamente esse valor no GitLab.
+
+Informe apenas o **Application ID** em `VITE_GITLAB_CLIENT_ID` ou no campo de desenvolvimento da tela de conexão. O fluxo PKCE não requer Client Secret embarcado.
+
+## GitLab.com
+
+Para o serviço oficial, mantenha a URL base como:
+
+```text
+https://gitlab.com
+```
+
+## GitLab Self-Managed
+
+Informe a origem HTTPS da instalação, sem caminhos de API adicionais:
+
+```text
+https://gitlab.exemplo.com
+```
+
+A instância precisa estar acessível pelo navegador e permitir a aplicação OAuth configurada. Certificados inválidos, DNS interno indisponível ou bloqueios de rede impedem a autenticação.
+
+## Funcionalidades
+
+- lista projetos dos quais o usuário participa;
+- lista Issue Boards e suas colunas;
+- lista todas as issues da coluna selecionada;
+- exibe título, descrição, responsáveis, labels e time tracking;
+- movimenta issues entre colunas compatíveis;
+- envia o tempo finalizado ao time tracking do GitLab.
+
+O GitLab aceita unidades inteiras na sincronização de tempo. Intervalos muito curtos podem ser arredondados para uma unidade suportada antes do envio.

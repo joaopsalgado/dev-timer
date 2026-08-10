@@ -1,0 +1,45 @@
+---
+title: Testes e validação
+description: Comandos e checklist para validar extensão e documentação.
+---
+
+## Extensão
+
+```bash
+cd extension
+npm test
+npm run build
+```
+
+Os testes usam Vitest. A suíte atual cobre o cálculo e as transições do cronômetro, a reidratação da sessão GitLab e comportamentos do provider GitHub.
+
+## Documentação
+
+```bash
+cd docs
+npm run lint
+npm run types:check
+npm run build
+```
+
+O build do Fumadocs valida a compilação MDX, gera as rotas estáticas conhecidas e confirma os tipos do Next.js.
+
+## Checklist manual
+
+1. Carregue `extension/dist` no navegador.
+2. Conecte o provedor de teste.
+3. Navegue por projeto, board, coluna e tarefa.
+4. Inicie, pause, atualize o popup e continue o cronômetro.
+5. Mova uma tarefa e confirme o estado remoto.
+6. Finalize e confira a sincronização quando suportada.
+7. Expire ou revogue a sessão e confirme o retorno à tela de login.
+8. Desconecte e confirme a remoção da sessão.
+
+## Antes do commit
+
+```bash
+git diff --check
+git status --short
+```
+
+Revise arquivos de ambiente e dados de autenticação antes de criar o commit.

@@ -1,0 +1,47 @@
+---
+title: Visão geral da arquitetura
+description: Responsabilidades do popup, background, serviços e armazenamento.
+---
+
+## Componentes
+
+```text
+Popup / Detail
+      │ chrome.runtime.sendMessage
+      ▼
+Background service worker
+      ├── Timer service
+      └── Work service
+            ├── GitLab provider
+            └── GitHub provider
+```
+
+### Popup
+
+`extension/src/popup/App.tsx` controla a navegação, renderiza o cronômetro e envia comandos. Ele não acessa diretamente APIs do GitLab ou GitHub.
+
+### Janela de detalhes
+
+`extension/src/detail` abre uma página separada da extensão para consultar todas as informações da tarefa selecionada.
+
+### Background
+
+`extension/src/background/background.ts` é o ponto de entrada de mensagens. Comandos iniciados por `work:` seguem para a camada de integrações; os demais comandos válidos seguem para o cronômetro.
+
+### Runtime
+
+`extension/src/services/runtime.ts` fornece funções tipadas para comunicação entre as interfaces e o background.
+
+## Persistência do cronômetro
+
+O estado fica em `chrome.storage.local` sob a chave `devTimerState`. Para um cronômetro em execução, são armazenados o acumulado anterior e `runningSince`. O tempo exibido é calculado como:
+
+```text
+elapsed = accumulatedMs + (agora - runningSince)
+```
+
+Isso mantém a contagem correta durante suspensão do service worker, fechamento do popup e recarregamento da extensão.
+
+## Estado remoto
+
+Configuração, preferências e tokens pertencem ao provedor. `activeWorkProvider` identifica qual adaptador deve responder aos comandos genéricos.

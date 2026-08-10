@@ -1,0 +1,41 @@
+---
+title: Problemas de autenticação
+description: Diagnóstico de callback inválida, sessão expirada e instâncias Self-Managed.
+---
+
+## Malformed ou redirect URI inválida
+
+Confirme que a callback cadastrada é idêntica à exibida no popup:
+
+```text
+https://<extension-id>.chromiumapp.org/<provider>
+```
+
+O ID muda quando a extensão é instalada com outra identidade. Depois de recriar ou reinstalar a extensão, valide novamente a callback.
+
+## O provedor recusou a autenticação
+
+Verifique:
+
+- Client/Application ID da aplicação correta;
+- escopos habilitados;
+- callback sem barra ou caminho diferente;
+- aplicação ativa e permitida pela organização;
+- URL base correta para GitLab Self-Managed.
+
+## Sessão expirada
+
+Use a reconexão pela tela de login. Após autenticar, o estado local do cronômetro é reidratado. Se a interface não refletir o snapshot atual, use **Atualizar** no rodapé.
+
+## GitLab Self-Managed inacessível
+
+Abra a URL da instância na mesma janela do navegador e confirme:
+
+- resolução de DNS;
+- certificado TLS confiável;
+- acesso à VPN ou rede corporativa;
+- disponibilidade dos endpoints `/oauth/authorize`, `/oauth/token` e `/api/v4`.
+
+## O tempo não apareceu no GitLab
+
+Confirme que a tarefa pertence ao GitLab, que a sessão ainda é válida e que o cronômetro foi finalizado. GitHub Projects mantém o tempo apenas localmente. Intervalos muito curtos também podem ser arredondados para a unidade aceita pelo GitLab.

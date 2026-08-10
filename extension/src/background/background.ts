@@ -1,5 +1,7 @@
 import { applyTimerCommand, INITIAL_TIMER_STATE } from '../services/timer'
 import type { TimerCommand, TimerResponse, TimerState } from '../types/timer'
+import type { WorkCommand, WorkResponse } from '../types/work'
+import { handleWorkCommand } from '../services/work'
 
 const STORAGE_KEY = 'devTimerState'
 
@@ -18,23 +20,28 @@ chrome.runtime.onInstalled.addListener(async () => {
 })
 
 chrome.runtime.onMessage.addListener(
-  (command: TimerCommand, _sender, sendResponse: (response: TimerResponse) => void) => {
+  (command: TimerCommand | WorkCommand, _sender, sendResponse: (response: TimerResponse | WorkResponse<unknown>) => void) => {
     void (async () => {
       try {
+        if (command.type.startsWith('work:')) {
+          const data = await handleWorkCommand(command as WorkCommand)
+          sendResponse({ ok: true, data })
+          return
+        }
+
+        const timerCommand = command as TimerCommand
         const currentState = await readState()
         const state =
-          command.type === 'get-state'
+          timerCommand.type === 'get-state'
             ? currentState
-            : applyTimerCommand(currentState, command)
+            : applyTimerCommand(currentState, timerCommand)
 
-        if (command.type !== 'get-state') await writeState(state)
+        if (timerCommand.type !== 'get-state') await writeState(state)
         sendResponse({ ok: true, state })
       } catch (error) {
-        sendResponse({
-          ok: false,
-          state: INITIAL_TIMER_STATE,
-          error: error instanceof Error ? error.message : 'Erro inesperado',
-        })
+        const message = error instanceof Error ? error.message : 'Erro inesperado'
+        if (command.type.startsWith('work:')) sendResponse({ ok: false, error: message })
+        else sendResponse({ ok: false, state: INITIAL_TIMER_STATE, error: message })
       }
     })()
 

@@ -1,0 +1,43 @@
+---
+title: Contrato de provedores
+description: Como a abstração WorkProvider desacopla a interface das integrações externas.
+---
+
+O popup utiliza somente tipos e comandos definidos em `extension/src/types/work.ts`. Diferenças de GitLab e GitHub ficam isoladas nos adaptadores em `extension/src/services/providers`.
+
+## Contrato principal
+
+Todo provedor implementa `WorkProvider` com operações para:
+
+- conectar, desconectar e recuperar o snapshot;
+- listar e selecionar projetos, boards e colunas;
+- listar tarefas e consultar detalhes;
+- mover uma tarefa;
+- registrar tempo gasto;
+- navegar de volta limpando preferências descendentes.
+
+As capacidades declaram comportamentos opcionais:
+
+```ts
+interface ProviderCapabilities {
+  remoteTimeTracking: boolean
+  moveItems: boolean
+  projectLabel: string
+  boardLabel: string
+  itemLabel: string
+}
+```
+
+## Adicionar uma integração
+
+1. Adicione o identificador em `ProviderId`.
+2. Implemente o contrato `WorkProvider` em um adaptador próprio.
+3. Normalize respostas externas para os tipos `WorkProject`, `WorkBoard`, `WorkColumn` e `WorkItem`.
+4. Registre o adaptador no mapa `providers` de `extension/src/services/work.ts`.
+5. Declare capacidades reais; não simule operações que a plataforma não suporta.
+6. Adicione o provedor à tela de conexão e ao manifest, se novos hosts forem necessários.
+7. Cubra autenticação, persistência, paginação, movimentação e erros com testes.
+
+## Regra de compatibilidade
+
+Tipos específicos da API externa não devem atravessar o adaptador. A interface e o background dependem do contrato genérico, permitindo adicionar Azure DevOps ou outro sistema sem duplicar o cronômetro.

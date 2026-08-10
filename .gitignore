@@ -1,4 +1,6 @@
 extension/node_modules/
 extension/dist/
 extension/*.tsbuildinfo
+extension/.env.local
+extension/.env.*.local
 .DS_Store

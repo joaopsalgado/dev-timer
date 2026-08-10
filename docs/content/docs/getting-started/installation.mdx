@@ -1,0 +1,53 @@
+---
+title: Instalação e build
+description: Gere o pacote da extensão e carregue-o no Chrome ou Edge.
+---
+
+## Requisitos
+
+- Node.js 22 ou superior;
+- npm;
+- Chrome ou Edge com modo de desenvolvedor habilitado.
+
+## Instalar e testar
+
+Na raiz do repositório:
+
+```bash
+cd extension
+npm install
+npm test
+npm run build
+```
+
+O build da extensão é gerado em `extension/dist`.
+
+## Carregar no navegador
+
+1. Abra `chrome://extensions` ou `edge://extensions`.
+2. Ative o **Modo do desenvolvedor**.
+3. Clique em **Carregar sem compactação**.
+4. Selecione a pasta `extension/dist`.
+
+Depois de alterar o código, execute `npm run build` novamente e clique em **Atualizar** no cartão da extensão. O botão **Atualizar** dentro do popup apenas recarrega a interface e reidrata o estado já persistido.
+
+## Variáveis de ambiente
+
+Copie `extension/.env.example` para `extension/.env.local`:
+
+```dotenv
+VITE_GITLAB_CLIENT_ID=application-id-publico
+VITE_GITHUB_CLIENT_ID=client-id-publico
+```
+
+Esses identificadores são públicos. Nunca coloque Client Secret, access token ou refresh token em arquivos versionados ou em variáveis `VITE_*`.
+
+## Executar esta documentação
+
+```bash
+cd docs
+npm install
+npm run dev
+```
+
+A documentação estará disponível em `http://localhost:3000`.

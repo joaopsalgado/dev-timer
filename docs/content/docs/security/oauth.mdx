@@ -1,0 +1,34 @@
+---
+title: OAuth e armazenamento
+description: Modelo de segurança, persistência de sessão e limites da extensão.
+---
+
+## Fluxo OAuth
+
+GitLab e GitHub usam Authorization Code com PKCE por meio de `chrome.identity.launchWebAuthFlow`. O verifier fica no contexto confiável da extensão durante o fluxo e o Client Secret não é necessário.
+
+Regras obrigatórias:
+
+- nunca versionar Client Secret, access token ou refresh token;
+- nunca colocar segredos em variáveis `VITE_*`, pois elas entram no bundle;
+- validar `state` no retorno OAuth;
+- aceitar apenas URLs HTTPS para serviços externos, exceto cenários locais explicitamente controlados;
+- remover tokens e preferências ao desconectar.
+
+## Persistência
+
+Tokens são gravados em `chrome.storage.local` para sobreviver a reloads e reinícios, com uma cópia ativa em `chrome.storage.session`. As duas áreas têm acesso limitado a `TRUSTED_CONTEXTS`.
+
+Essa proteção impede acesso por content scripts não confiáveis, mas não transforma o perfil do navegador em um cofre criptográfico. Um usuário local ou malware com acesso ao perfil ainda pode extrair dados. Em computadores compartilhados, desconecte o provedor ao terminar.
+
+## Sessão expirada
+
+Quando o access token expira, o provedor tenta usar o mecanismo de renovação disponível. Se não houver renovação válida, o snapshot passa a não autenticado e a interface retorna ao login. Operações remotas não devem continuar habilitadas sem uma sessão válida.
+
+## Antes de publicar
+
+- revise permissões e `host_permissions` do manifest;
+- limite escopos OAuth ao necessário;
+- confirme que `.env.local` está ignorado pelo Git;
+- procure tokens, secrets e URLs internas no diff;
+- execute testes e build limpo.

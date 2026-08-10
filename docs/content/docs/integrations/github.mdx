@@ -1,0 +1,37 @@
+---
+title: GitHub Projects
+description: Configure OAuth e use Projects V2 pelo GraphQL.
+---
+
+## Criar o OAuth App
+
+Crie um GitHub OAuth App e use a callback exibida pela extensão:
+
+```text
+https://<extension-id>.chromiumapp.org/github
+```
+
+Informe o Client ID público em `VITE_GITHUB_CLIENT_ID`. A autorização usa Authorization Code com PKCE.
+
+## Permissões solicitadas
+
+A implementação solicita os escopos necessários para identificar o usuário, acessar organizações, repositórios e Projects V2:
+
+```text
+read:user read:org project repo
+```
+
+Antes de distribuir publicamente, revise os escopos conforme o modelo de projetos e repositórios que a organização deseja permitir.
+
+## Funcionalidades
+
+- lista a conta pessoal e organizações acessíveis;
+- lista Projects V2;
+- usa as opções do campo `Status` como colunas;
+- lista os itens da coluna selecionada;
+- exibe detalhes do item;
+- movimenta itens alterando o campo `Status`.
+
+## Limitação de tempo remoto
+
+GitHub Projects não oferece um campo universal equivalente ao time tracking do GitLab. O cronômetro continua funcionando e persistindo localmente, mas o tempo finalizado não é enviado ao GitHub.

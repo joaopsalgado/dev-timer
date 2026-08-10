@@ -1,0 +1,39 @@
+---
+title: Fluxo de trabalho
+description: Da autenticação até a finalização e movimentação de uma tarefa.
+---
+
+## Selecionar uma tarefa
+
+Depois da autenticação, o fluxo padrão é:
+
+```text
+provedor → projeto ou organização → board → coluna → tarefa
+```
+
+A lista de tarefas respeita a coluna selecionada. Ao voltar e selecionar outra tarefa, mensagens e opções da seleção anterior são descartadas e os dados são carregados novamente.
+
+## Controlar o cronômetro
+
+O cronômetro possui os estados `idle`, `running`, `paused` e `finished`.
+
+- **Iniciar** começa a contagem da tarefa selecionada;
+- **Pausar** consolida o intervalo atual;
+- **Continuar** inicia um novo intervalo sem perder o acumulado;
+- **Reiniciar** zera o tempo e volta a contar;
+- **Finalizar** encerra a contagem e tenta sincronizar o tempo remoto.
+
+O cálculo não depende de um `setInterval` contínuo. O estado guarda o tempo acumulado e o instante em que a execução começou, por isso fechar o popup não interrompe a contagem.
+
+## Mover uma tarefa
+
+Na tela da tarefa, escolha **Mover para outra coluna**. Somente colunas que o provedor consegue atualizar são habilitadas.
+
+- no GitLab, listas baseadas em label são atualizadas pelos labels da issue; `Open` reabre e `Closed` fecha a issue;
+- no GitHub Projects, o valor do campo `Status` do item é atualizado.
+
+## Atualizar e desconectar
+
+O botão **Atualizar** do rodapé recarrega o popup e recupera os dados persistidos. **Desconectar** remove configuração, preferências e tokens OAuth do provedor ativo.
+
+Se a sessão remota expirar e não puder ser renovada, a interface retorna à tela de login. A tarefa e o tempo local permanecem salvos para serem recuperados depois da reconexão.

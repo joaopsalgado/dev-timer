@@ -1,0 +1,36 @@
+---
+title: Dev Timer
+description: Extensão de navegador para cronometrar tarefas do GitLab e GitHub Projects.
+---
+
+O **Dev Timer** é uma extensão Manifest V3 para Chrome e Edge. Ela associa um cronômetro a uma tarefa, mantém o tempo correto mesmo quando o popup está fechado e sincroniza as operações suportadas pelo provedor conectado.
+
+## Principais recursos
+
+- OAuth Authorization Code com PKCE, sem Client Secret dentro da extensão;
+- GitLab.com e instâncias GitLab Self-Managed;
+- GitHub Projects V2;
+- navegação por projeto, board, coluna e tarefa;
+- iniciar, pausar, continuar, reiniciar e finalizar o cronômetro;
+- persistência após recarregar a extensão ou fechar o popup;
+- movimentação de tarefas entre colunas;
+- sincronização de tempo gasto com o GitLab;
+- contrato de provedores preparado para novas integrações.
+
+## Comece por aqui
+
+<Cards>
+  <Card title="Instalação" description="Gere o build e carregue a extensão no navegador." href="/docs/getting-started/installation" />
+  <Card title="Fluxo de uso" description="Conecte uma conta, selecione uma tarefa e controle o tempo." href="/docs/user-guide/workflow" />
+  <Card title="Integrações" description="Configure GitLab, GitLab Self-Managed ou GitHub Projects." href="/docs/integrations/gitlab" />
+  <Card title="Arquitetura" description="Entenda background, popup, armazenamento e provedores." href="/docs/architecture/overview" />
+</Cards>
+
+## Conteúdo para agentes de IA
+
+O mesmo conteúdo desta documentação está disponível em formatos próprios para ferramentas e agentes:
+
+- [`/llms.txt`](/llms.txt): índice compacto das páginas;
+- [`/llms-full.txt`](/llms-full.txt): documentação consolidada;
+- `/docs/<caminho>.md`: versão Markdown de qualquer página;
+- requisições com `Accept: text/markdown`: representação Markdown da página solicitada.

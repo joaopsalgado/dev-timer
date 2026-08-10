@@ -1,3 +1,5 @@
+import type { ProviderId } from './work'
+
 export type TimerStatus = 'idle' | 'running' | 'paused' | 'finished'
 
 export interface Task {
@@ -5,6 +7,17 @@ export interface Task {
   reference: string
   title: string
   project: string
+  gitlab?: {
+    projectId: number
+    issueIid: number
+    boardId: number
+  }
+  source?: {
+    provider: ProviderId
+    projectId: string
+    boardId: string
+    itemId: string
+  }
 }
 
 export interface TimerState {
