@@ -11,12 +11,20 @@ const CLIENT_IDS: Record<ProviderId, string> = {
 const PROVIDER_NAMES: Record<ProviderId, string> = { gitlab: 'GitLab', github: 'GitHub Projects' }
 const EMPTY_SNAPSHOT: WorkSnapshot = { authenticated: false, provider: null, config: null, user: null, preferences: { project: null, board: null, column: null }, capabilities: null }
 const STATUS_LABEL: Record<TimerState['status'], string> = { idle: 'Pronto para iniciar', running: 'Cronometrando', paused: 'Pausado', finished: 'Tarefa finalizada' }
+const REPOSITORIES_PER_PAGE = 8
+
+function normalizeSearch(value: string) {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase()
+}
 
 function App() {
   const [timer, setTimer] = useState<TimerState>(INITIAL_TIMER_STATE)
   const [work, setWork] = useState<WorkSnapshot>(EMPTY_SNAPSHOT)
   const [providerChoice, setProviderChoice] = useState<ProviderId | null>(null)
   const [projects, setProjects] = useState<WorkProject[]>([])
+  const [loadingProjects, setLoadingProjects] = useState(false)
+  const [projectSearch, setProjectSearch] = useState('')
+  const [projectPage, setProjectPage] = useState(1)
   const [boards, setBoards] = useState<WorkBoard[]>([])
   const [columns, setColumns] = useState<WorkColumn[]>([])
   const [items, setItems] = useState<WorkItem[]>([])
@@ -36,6 +44,14 @@ function App() {
     return () => window.clearInterval(interval)
   }, [timer.status])
   const elapsed = useMemo(() => getElapsedMs(timer, now), [timer, now])
+  const filteredProjects = useMemo(() => {
+    const search = normalizeSearch(projectSearch.trim())
+    if (!search) return projects
+    return projects.filter((project) => normalizeSearch(`${project.name} ${project.path}`).includes(search))
+  }, [projects, projectSearch])
+  const projectPageCount = Math.max(1, Math.ceil(filteredProjects.length / REPOSITORIES_PER_PAGE))
+  const currentProjectPage = Math.min(projectPage, projectPageCount)
+  const visibleProjects = filteredProjects.slice((currentProjectPage - 1) * REPOSITORIES_PER_PAGE, currentProjectPage * REPOSITORIES_PER_PAGE)
 
   function taskSource(task = timer.selectedTask) {
     if (task?.source) return task.source
@@ -52,7 +68,10 @@ function App() {
       setWork(snapshot)
       if (snapshot.provider) setProviderChoice(snapshot.provider)
       if (snapshot.config) { setClientId(snapshot.config.clientId); setBaseUrl(snapshot.config.baseUrl ?? 'https://gitlab.com'); setCustomInstance(snapshot.config.provider === 'gitlab' && snapshot.config.baseUrl !== 'https://gitlab.com') }
-      if (snapshot.authenticated && !timerResponse.state.selectedTask) await restoreSelection(snapshot)
+      if (snapshot.authenticated && !timerResponse.state.selectedTask) {
+        if (!snapshot.preferences.project) setInitialized(true)
+        await restoreSelection(snapshot)
+      }
     }
     const source = taskSource(timerResponse.state.selectedTask)
     if (source && !workResponse.data?.authenticated) {
@@ -107,10 +126,18 @@ function App() {
       if (!timer.selectedTask) await loadProjects()
     }
   }
-  async function loadProjects() { const data = await request(() => sendWorkCommand<WorkProject[]>({ type: 'work:list-projects' })); if (data) setProjects(data) }
+  async function loadProjects() {
+    setLoadingProjects(true)
+    try {
+      const data = await request(() => sendWorkCommand<WorkProject[]>({ type: 'work:list-projects' }))
+      if (data) { setProjects(data); setProjectSearch(''); setProjectPage(1) }
+    } finally {
+      setLoadingProjects(false)
+    }
+  }
   async function chooseProject(project: WorkProject) {
     const prefs = await request(() => sendWorkCommand<WorkPreferences>({ type: 'work:select-project', project })); if (!prefs) return
-    setWork((current) => ({ ...current, preferences: prefs })); setProjects([]); setItems([]); await loadBoards(project.id)
+    setWork((current) => ({ ...current, preferences: prefs })); setProjects([]); setProjectSearch(''); setProjectPage(1); setItems([]); await loadBoards(project.id)
   }
   async function loadBoards(projectId: string) { const data = await request(() => sendWorkCommand<WorkBoard[]>({ type: 'work:list-boards', projectId })); if (data) setBoards(data) }
   async function chooseBoard(board: WorkBoard) {
@@ -133,7 +160,7 @@ function App() {
   }
   async function disconnect() {
     const data = await request(() => sendWorkCommand<WorkSnapshot>({ type: 'work:disconnect' }))
-    if (data) { setWork(data); setProviderChoice(null); setClientId(''); setProjects([]); setBoards([]); setColumns([]); setItems([]) }
+    if (data) { setWork(data); setProviderChoice(null); setClientId(''); setProjects([]); setProjectSearch(''); setProjectPage(1); setBoards([]); setColumns([]); setItems([]) }
   }
   async function execute(command: TimerCommand) {
     const data = await request(() => sendTimerCommand(command).then((response) => ({ ...response, data: response.state })))
@@ -161,7 +188,7 @@ function App() {
   }
 
   function renderHeader() {
-    return <header className="app-header"><div className="brand-mark" aria-hidden="true">&lt;/&gt;</div><div><h1>Dev Timer</h1><p>{work.user ? `@${work.user.username}` : work.provider ? PROVIDER_NAMES[work.provider] : 'Integrações'}</p></div><span className="privacy-badge">Privado</span></header>
+    return <header className="app-header"><img className="brand-mark" src="/icons/icon-128.png" alt="" /><div><h1>Dev Timer</h1><p>{work.user ? `@${work.user.username}` : work.provider ? PROVIDER_NAMES[work.provider] : 'Integrações'}</p></div><span className="privacy-badge">Privado</span></header>
   }
   function renderFooter() {
     return <footer className="app-footer">
@@ -178,17 +205,29 @@ function App() {
     return <section className="task-list">{!timer.selectedTask && <button className="back-button page-back" onClick={() => setProviderChoice(null)}><span aria-hidden="true">←</span> Voltar</button>}<div className="section-heading"><p className="eyebrow">Integração</p><h2>Conecte seu {name}</h2><p>{timer.selectedTask ? 'Sua sessão expirou. Entre novamente para continuar.' : 'Entre pelo OAuth oficial. Nenhum token precisa ser copiado.'}</p></div><div className="form-stack">
       {providerChoice === 'gitlab' && customInstance && <label>URL da instância<input value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder="https://gitlab.empresa.com" /></label>}
       {(providerChoice === 'github' || customInstance || !CLIENT_IDS.gitlab) && <label>{providerChoice === 'gitlab' ? 'Application ID' : 'Client ID'}<input value={clientId} onChange={(event) => setClientId(event.target.value)} placeholder="ID público da aplicação OAuth" /></label>}
-      <button className="button button-primary button-wide" disabled={loading || !clientId} onClick={() => void connect()}>{loading ? 'Conectando…' : `Entrar com ${name}`}</button>
-      {providerChoice === 'gitlab' && <button className="text-button centered" onClick={() => { setCustomInstance(!customInstance); setBaseUrl(customInstance ? 'https://gitlab.com' : ''); setClientId(customInstance ? CLIENT_IDS.gitlab : '') }}>{customInstance ? 'Usar GitLab.com' : 'Conectar outra instância'}</button>}
+      <button className="button button-primary button-wide" disabled={loading || !clientId} onClick={() => void connect()}>{loading ? 'Conectando…' : customInstance ? 'Entrar na instância GitLab' : `Entrar com ${name}`}</button>
+      {providerChoice === 'gitlab' && <button className="button button-secondary button-wide instance-toggle" type="button" disabled={loading} onClick={() => { const useCustomInstance = !customInstance; setCustomInstance(useCustomInstance); setBaseUrl(useCustomInstance ? '' : 'https://gitlab.com'); setClientId(CLIENT_IDS.gitlab) }}><span aria-hidden="true">{customInstance ? '←' : '↗'}</span>{customInstance ? 'Usar GitLab.com' : 'Conectar outra instância'}</button>}
       <p className="helper">Callback OAuth: <code>{chrome.identity.getRedirectURL(providerChoice)}</code></p>
     </div></section>
   }
   function renderChoices<T extends { id: string }>(eyebrow: string, title: string, values: T[], label: (value: T) => string, choose: (value: T) => Promise<void>, onBack?: () => Promise<void>) {
     return <section className="task-list">{onBack && <button className="back-button page-back" onClick={() => void onBack()}><span aria-hidden="true">←</span> Voltar</button>}<div className="section-heading"><p className="eyebrow">{eyebrow}</p><h2>{title}</h2><p>Mostramos apenas itens aos quais sua conta tem acesso.</p></div><div className="task-cards">{values.map((value) => <button className="choice-card" key={value.id} disabled={loading} onClick={() => void choose(value)}><span>{label(value)}</span><span>→</span></button>)}</div>{!loading && values.length === 0 && <div className="empty-state">Nenhum item disponível.</div>}</section>
   }
+  function renderProjectChoices() {
+    const isGitLab = work.provider === 'gitlab'
+    const hasNoResults = !loading && filteredProjects.length === 0
+    return <section className="task-list"><div className="section-heading"><p className="eyebrow">{work.capabilities!.projectLabel}</p><h2>{isGitLab ? 'Escolha um repositório' : 'Escolha uma conta ou organização'}</h2><p>{isGitLab ? 'Pesquise pelo nome ou caminho do repositório.' : 'Pesquise pelo nome ou identificador da conta.'}</p></div>
+      <label className="repository-search"><span>Pesquisar</span><input type="search" value={projectSearch} onChange={(event) => { setProjectSearch(event.target.value); setProjectPage(1) }} placeholder={isGitLab ? 'Ex.: equipe/api' : 'Ex.: acme'} disabled={loading} /></label>
+      {!loading && projects.length > 0 && <p className="results-count">{filteredProjects.length} {filteredProjects.length === 1 ? 'resultado' : 'resultados'}</p>}
+      <div className="task-cards">{visibleProjects.map((project) => <button className="choice-card" key={project.id} disabled={loading} onClick={() => void chooseProject(project)}><span>{project.path}</span><span>→</span></button>)}</div>
+      {loadingProjects && <div className="empty-state" role="status" aria-live="polite">{isGitLab ? 'Carregando repositórios…' : 'Carregando contas e organizações…'}</div>}
+      {hasNoResults && <div className="empty-state">{projects.length === 0 ? 'Nenhum repositório disponível.' : 'Nenhum repositório encontrado.'}</div>}
+      {filteredProjects.length > REPOSITORIES_PER_PAGE && <nav className="pagination" aria-label="Paginação de repositórios"><button disabled={loading || currentProjectPage === 1} onClick={() => setProjectPage(currentProjectPage - 1)}>← Anterior</button><span>Página {currentProjectPage} de {projectPageCount}</span><button disabled={loading || currentProjectPage === projectPageCount} onClick={() => setProjectPage(currentProjectPage + 1)}>Próxima →</button></nav>}
+    </section>
+  }
   function renderProviderContent() {
     const caps = work.capabilities!
-    if (!work.preferences.project || projects.length) return renderChoices(caps.projectLabel, 'Escolha uma conta ou projeto', projects, (project) => project.path, chooseProject)
+    if (!work.preferences.project || projects.length) return renderProjectChoices()
     if (!work.preferences.board || boards.length) return renderChoices(caps.boardLabel, work.preferences.project.path, boards, (board) => board.name, chooseBoard, () => navigateBack('projects'))
     if (!work.preferences.column || columns.length) return renderChoices('Colunas', work.preferences.board.name, columns, (column) => column.title, chooseColumn, () => navigateBack('boards'))
     return <section className="task-list"><div className="section-heading context-heading"><div><p className="eyebrow">{work.preferences.board.path}</p><h2>{work.preferences.column.title}</h2><p>Todos os {caps.itemLabel.toLowerCase()} desta coluna.</p></div><button className="back-button" onClick={() => void navigateBack('columns')}><span aria-hidden="true">←</span> Voltar</button></div><div className="task-cards">{items.map((item) => <button className="task-card" key={item.itemId} disabled={loading} onClick={() => selectItem(item)}><span className="task-reference">{item.number === 'Draft' ? 'Draft' : `#${item.number}`}</span><span className="task-title">{item.title}</span><span className="task-project">{item.projectName}</span><span className="task-arrow">→</span></button>)}{!loading && items.length === 0 && <div className="empty-state">Nenhum item encontrado nesta coluna.</div>}</div></section>
